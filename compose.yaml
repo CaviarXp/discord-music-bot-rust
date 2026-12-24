@@ -1,0 +1,115 @@
+name: rust-music-bot
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-musicbot}
+      POSTGRES_USER: ${POSTGRES_USER:-musicbot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - music
+
+  yt-cipher:
+    image: ghcr.io/kikkia/yt-cipher:node
+    restart: unless-stopped
+    environment:
+      API_TOKEN: ${YT_CIPHER_TOKEN:?Set YT_CIPHER_TOKEN in .env}
+      PORT: "8001"
+      OVERRIDE_SCRIPT_VARIANT: IAS
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8001/metrics',{headers:{Authorization:process.env.API_TOKEN}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - music
+
+  lavalink:
+    image: rust-music-bot-lavalink:4.2.2
+    build:
+      context: .
+      dockerfile: Dockerfile.lavalink
+    restart: unless-stopped
+    depends_on:
+      yt-cipher:
+        condition: service_healthy
+    environment:
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:?Set LAVALINK_PASSWORD in .env}
+      ENABLE_YOUTUBE: ${ENABLE_YOUTUBE:-true}
+      ENABLE_TIKTOK: ${ENABLE_TIKTOK:-false}
+      YOUTUBE_OAUTH_REFRESH_TOKEN: ${YOUTUBE_OAUTH_REFRESH_TOKEN:-}
+      YOUTUBE_PO_TOKEN: ${YOUTUBE_PO_TOKEN:-}
+      YOUTUBE_VISITOR_DATA: ${YOUTUBE_VISITOR_DATA:-}
+      YT_CIPHER_TOKEN: ${YT_CIPHER_TOKEN:?Set YT_CIPHER_TOKEN in .env}
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - ./music-library:/music:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl --silent --fail --output /dev/null -H \"Authorization: $${LAVALINK_PASSWORD}\" http://127.0.0.1:2333/version"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 45s
+    networks:
+      - music
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile.bot
+    restart: unless-stopped
+    depends_on:
+      lavalink:
+        condition: service_healthy
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?Set DISCORD_TOKEN in .env}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      LAVALINK_HOST: lavalink
+      LAVALINK_PORT: "2333"
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:?Set LAVALINK_PASSWORD in .env}
+      AFK_STATE_PATH: /data/afk.json
+      ENABLE_SPOTIFY: ${ENABLE_SPOTIFY:-false}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
+      SPOTIFY_MARKET: ${SPOTIFY_MARKET:-US}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - bot_state:/data
+      - ./music-library:/music:ro
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - music
+
+volumes:
+  bot_state:
+  postgres_data:
+
+networks:
+  music:
+    driver: bridge

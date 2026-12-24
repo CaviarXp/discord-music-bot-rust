@@ -1,0 +1,8 @@
+.env
+/data/
+/target/
+/.toolchain/
+*.log
+/music-library/*
+!/music-library/spotify-links.example.json
+

@@ -1,0 +1,76 @@
+server:
+  address: 0.0.0.0
+  port: 2333
+
+lavalink:
+  server:
+    password: ${LAVALINK_PASSWORD}
+    sources:
+      # Use the maintained YouTube plugin below instead of Lavalink's legacy source.
+      youtube: false
+      bandcamp: true
+      soundcloud: true
+      twitch: false
+      vimeo: false
+      nico: false
+      http: true
+      # Files are supplied through the read-only music-library mount.
+      local: true
+  plugins:
+    # Pin the published snapshot that includes the TV-client fix and retains
+    # the Lavalink device OAuth flow needed for first-time sign-in.
+    - dependency: "dev.lavalink.youtube:youtube-plugin:2be8e542d3f6f178e048dca565892684c2e40177"
+      repository: "https://maven.lavalink.dev/snapshots"
+      snapshot: true
+    - dependency: "com.dunctebot:skybot-lavalink-plugin:1.7.2"
+      repository: "https://maven.lavalink.dev/releases"
+      snapshot: false
+
+plugins:
+  youtube:
+    enabled: ${ENABLE_YOUTUBE:true}
+    allowSearch: true
+    allowDirectVideoIds: true
+    allowDirectPlaylistIds: true
+    clients:
+      - WEB
+      - MWEB
+      - WEBEMBEDDED
+      - TVHTML5_SIMPLY
+      - IOS
+      - ANDROID_MUSIC
+      - ANDROID_VR
+      - TV
+    pot:
+      token: ${YOUTUBE_PO_TOKEN:}
+      visitorData: ${YOUTUBE_VISITOR_DATA:}
+    oauth:
+      enabled: true
+      refreshToken: ${YOUTUBE_OAUTH_REFRESH_TOKEN}
+      skipInitialization: true
+    remoteCipher:
+      url: "http://yt-cipher:8001/"
+      password: ${YT_CIPHER_TOKEN}
+      userAgent: "rust-discord-music-bot"
+
+  dunctebot:
+    sources:
+      getyarn: false
+      clypit: false
+      tts: false
+      pornhub: false
+      reddit: false
+      ocremix: false
+      tiktok: ${ENABLE_TIKTOK:false}
+      mixcloud: false
+      soundgasm: false
+      pixeldrain: false
+      tumblr: false
+
+logging:
+  level:
+    root: INFO
+    lavalink: INFO
+    dev.lavalink.youtube: INFO
+    dev.lavalink.youtube.http.YoutubeOauth2Handler: INFO
+    dev.lavalink.youtube.oauth.YoutubeOauth2Handler: INFO

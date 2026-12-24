@@ -1,0 +1,9 @@
+FROM ghcr.io/lavalink-devs/lavalink:4.2.2
+
+# Lavalink runs as UID 322 in the upstream Ubuntu image. Install curl for the
+# authenticated HTTP health check, then drop back to the upstream user.
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+USER 322:322
